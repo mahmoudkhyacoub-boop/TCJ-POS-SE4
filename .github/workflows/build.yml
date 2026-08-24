@@ -1,0 +1,79 @@
+name: Build Trend Center Jordan POS V131 Service Register
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows EXE V131 Service Register
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        shell: powershell
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Verify required files and Python syntax
+        shell: powershell
+        run: |
+          if (-not (Test-Path -LiteralPath 'main.py')) { throw 'main.py is missing' }
+          if (-not (Test-Path -LiteralPath 'icon.ico')) { throw 'icon.ico is missing' }
+          if (-not (Test-Path -LiteralPath 'icon.png')) { throw 'icon.png is missing' }
+          if (-not (Test-Path -LiteralPath 'login_background.png')) { throw 'login_background.png is missing' }
+          if (-not (Test-Path -LiteralPath 'requirements.txt')) { throw 'requirements.txt is missing' }
+          if (-not (Test-Path -LiteralPath 'nav_icons')) { throw 'nav_icons folder is missing' }
+          if (-not (Test-Path -LiteralPath 'nav_icons/financial_position.png')) { throw 'financial_position icon is missing' }
+          if (-not (Test-Path -LiteralPath 'nav_icons/operations.png')) { throw 'operations icon is missing' }
+          python -m py_compile main.py
+          $source = Get-Content -Raw -LiteralPath 'main.py'
+          if ($source -notmatch 'def ui_balance_reconciliation') { throw 'balance reconciliation method is missing' }
+          if ($source -notmatch 'def ui_financial_position') { throw 'financial-position method is missing' }
+          if ($source -notmatch 'financial_position_snapshots') { throw 'financial-position schema is missing' }
+          if ($source -notmatch 'balance_reconciliations') { throw 'balance reconciliation schema is missing' }
+          if ($source -notmatch 'opening_cash') { throw 'carried-forward balance fields are missing' }
+          if ($source -notmatch 'def _financial_cycle_for_date') { throw 'financial cycle calculator is missing' }
+          if ($source -notmatch 'def ui_service_register') { throw 'independent service register is missing' }
+          if ($source -notmatch 'service_register_orders') { throw 'service register schema is missing' }
+          if ($source -notmatch 'service_register_technicians') { throw 'technician register schema is missing' }
+          if ($source -notmatch 'financial_cycles') { throw 'financial cycle lock schema is missing' }
+          if ($source -notmatch 'customer_debts') { throw 'customer receivables integration is missing' }
+          if ($source -notmatch 'supplier_debts') { throw 'supplier payables integration is missing' }
+          if ($source -notmatch 'debt_payments') { throw 'debt payment integration is missing' }
+          if ($source -notmatch 'payment_source') { throw 'debt payment source is missing' }
+          Write-Host 'Required files, feature markers, and Python syntax are valid.'
+
+      - name: Build Windows EXE
+        shell: powershell
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name "Trend_Center_Jordan_V131_Service_Register_EditLayout" --icon "icon.ico" --add-data "icon.ico;." --add-data "icon.png;." --add-data "login_background.png;." --add-data "nav_icons;nav_icons" main.py
+
+      - name: Verify generated EXE
+        shell: powershell
+        run: |
+          $exe = "dist/Trend_Center_Jordan_V131_Service_Register_EditLayout.exe"
+          if (-not (Test-Path -LiteralPath $exe)) { throw "EXE was not generated: $exe" }
+          Write-Host "Generated successfully: $exe"
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Trend_Center_Jordan_V131_Service_Register_EditLayout_EXE
+          path: dist/Trend_Center_Jordan_V131_Service_Register_EditLayout.exe
+          if-no-files-found: error
+          retention-days: 30
